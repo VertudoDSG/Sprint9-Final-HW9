@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"math/rand"
 	"sync"
 	"time"
@@ -17,7 +16,7 @@ const (
 func generateRandomElements(size int) []int {
 	// Обработка крайнего случая: если размер равен 0, возвращаем пустой слайс
 	if size == 0 {
-		return []int{}
+		return nil
 	}
 
 	// Создаём слайс заданного размера
@@ -25,7 +24,7 @@ func generateRandomElements(size int) []int {
 
 	// Заполняем слайс случайными числами
 	for i := 0; i < size; i++ {
-		data[i] = int(rand.Int63())
+		data[i] = rand.Int()
 	}
 
 	return data
@@ -35,27 +34,27 @@ func generateRandomElements(size int) []int {
 func maximum(data []int) int {
 	// Обработка крайнего случая: пустой слайс или nil
 	if len(data) == 0 {
-		return math.MinInt
+		return 0
 	}
 
 	// Инициализируем максимум первым элементом
-	max := data[0]
+	maxValue := data[0]
 
 	// Проходим по остальным элементам и находим максимальный
 	for i := 1; i < len(data); i++ {
-		if data[i] > max {
-			max = data[i]
+		if data[i] > maxValue {
+			maxValue = data[i]
 		}
 	}
 
-	return max
+	return maxValue
 }
 
 // maxChunks returns the maximum number of elements in a chunks.
 func maxChunks(data []int) int {
 	// Обработка крайнего случая: пустой слайс или nil
 	if len(data) == 0 {
-		return math.MinInt
+		return 0
 	}
 
 	// Создаём слайс для хранения максимумов каждой части
@@ -80,41 +79,23 @@ func maxChunks(data []int) int {
 			endIndex = len(data)
 		}
 
+		// Создаём слайс-чанк для текущей части
+		chunk := data[startIndex:endIndex]
+
 		// Запускаем анонимную функцию в отдельной горутине
-		go func(idx int, start, end int) {
+		go func(idx int, chunk []int) {
 			defer wg.Done() // Уменьшаем счётчик WaitGroup при завершении
 
-			// Обработка пустой части (когда start >= end)
-			if start >= end {
-				results[idx] = math.MinInt
-				return
-			}
-
-			// Находим максимум в текущей части слайса
-			chunkMax := data[start]
-			for j := start + 1; j < end; j++ {
-				if data[j] > chunkMax {
-					chunkMax = data[j]
-				}
-			}
-
-			// Записываем максимум текущей части в слайс результатов
-			results[idx] = chunkMax
-		}(i, startIndex, endIndex)
+			// Находим максимум в текущей части слайса используя функцию maximum
+			results[idx] = maximum(chunk)
+		}(i, chunk)
 	}
 
 	// Ждём завершения всех горутин
 	wg.Wait()
 
-	// Находим максимум среди всех частных максимумов
-	max := results[0]
-	for i := 1; i < CHUNKS; i++ {
-		if results[i] > max {
-			max = results[i]
-		}
-	}
-
-	return max
+	// Находим максимум среди всех частных максимумов используя функцию maximum
+	return maximum(results)
 }
 
 func main() {
@@ -123,31 +104,23 @@ func main() {
 	// Генерируем слайс с целыми числами
 	data := generateRandomElements(SIZE)
 
-	// Обработка крайнего случая: если слайс пустой
-	if len(data) == 0 {
-		fmt.Println("Ошибка: сгенерированный слайс пуст")
-		return
-	}
-
 	fmt.Println("Ищем максимальное значение в один поток")
 
-	// Измеряем время выполнения функции maximum в микросекундах
+	// Измеряем время выполнения функции maximum
 	startTime := time.Now()
 	maxValue := maximum(data)
 	elapsedTime := time.Since(startTime)
-	elapsedMicroseconds := elapsedTime.Microseconds()
-	elapsedMilliseconds := elapsedMicroseconds / 1000
+	elapsedMilliseconds := elapsedTime.Milliseconds()
 
 	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", maxValue, elapsedMilliseconds)
 
 	fmt.Printf("Ищем максимальное значение в %d потоков\n", CHUNKS)
 
-	// Измеряем время выполнения функции maxChunks в микросекундах
+	// Измеряем время выполнения функции maxChunks
 	startTime = time.Now()
 	maxValueChunks := maxChunks(data)
 	elapsedTime = time.Since(startTime)
-	elapsedMicroseconds = elapsedTime.Microseconds()
-	elapsedMilliseconds = elapsedMicroseconds / 1000
+	elapsedMilliseconds = elapsedTime.Milliseconds()
 
 	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", maxValueChunks, elapsedMilliseconds)
 }
